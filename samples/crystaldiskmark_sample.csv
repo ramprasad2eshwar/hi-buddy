@@ -1,0 +1,5 @@
+workload_name,parameter_name,value,unit,direction,metric_category,temperature_c,power_w,drive_fill_pct,preconditioned,pcie_link_speed,pcie_link_width,host_power_plan,run_index,test_date
+SEQ1MQ8T1,Read Throughput,14720.4,MB/s,higher_is_better,throughput,49.8,11.9,10,false,Gen5,x4,Performance,1,2026-12-28
+SEQ1MQ8T1,Write Throughput,11840.2,MB/s,higher_is_better,throughput,59.4,14.8,10,false,Gen5,x4,Performance,1,2026-12-28
+RND4KQ32T16,Read IOPS,2610000,IOPS,higher_is_better,iops,53.2,14.1,10,false,Gen5,x4,Performance,1,2026-12-28
+RND4KQ32T16,Write IOPS,1945000,IOPS,higher_is_better,iops,56.8,14.9,10,false,Gen5,x4,Performance,1,2026-12-28

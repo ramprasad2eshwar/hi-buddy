@@ -1,0 +1,4 @@
+jobname,parameter_name,value,unit,direction,metric_category,temperature_c,power_w,drive_fill_pct,preconditioned,pcie_link_speed,pcie_link_width,host_power_plan,run_index,test_date
+randread_4k_qd64,clat_p99,112.6,us,lower_is_better,latency,52.1,12.2,80,true,Gen5,x4,Performance,1,2026-12-28
+randread_4k_qd1,clat_avg,51.8,us,lower_is_better,latency,44.0,8.2,80,true,Gen5,x4,Performance,1,2026-12-28
+randwrite_4k_qd64,write_iops,522000,IOPS,higher_is_better,iops,58.0,17.9,80,true,Gen5,x4,Performance,1,2026-12-28
