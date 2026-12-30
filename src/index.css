@@ -1,0 +1,95 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-surface: 248 250 252;
+  --bg-elevated: 255 255 255;
+  --bg-muted: 241 245 249;
+  --bg-subtle: 226 232 240;
+  --border-default: 226 232 240;
+  --border-strong: 203 213 225;
+  --text-primary: 15 23 42;
+  --text-secondary: 51 65 85;
+  --text-muted: 100 116 139;
+  --accent-primary: 2 132 199;
+  --accent-hover: 3 105 161;
+  --accent-soft: 224 242 254;
+}
+
+.dark {
+  --bg-surface: 11 16 25;
+  --bg-elevated: 17 24 39;
+  --bg-muted: 23 32 48;
+  --bg-subtle: 31 43 64;
+  --border-default: 36 48 68;
+  --border-strong: 52 68 96;
+  --text-primary: 241 245 249;
+  --text-secondary: 203 213 225;
+  --text-muted: 148 163 184;
+  --accent-primary: 56 189 248;
+  --accent-hover: 125 211 252;
+  --accent-soft: 12 42 66;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100vh;
+    background-color: rgb(var(--bg-surface));
+    color: rgb(var(--text-primary));
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--border-strong) / 0.6);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--text-muted) / 0.7);
+}
+
+/* Clean card utility */
+.panel {
+  @apply bg-surface-elevated border border-borderc rounded-xl shadow-sm;
+}
+
+.input-field {
+  @apply w-full rounded-lg bg-surface-muted border border-borderc px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand transition;
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand text-white dark:text-slate-950 font-medium px-3.5 py-2 text-sm hover:bg-brand-hover transition disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+.btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-surface-muted border border-borderc text-ink font-medium px-3.5 py-2 text-sm hover:bg-surface-subtle transition disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+.btn-ghost {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg text-ink-secondary px-2.5 py-1.5 text-sm hover:bg-surface-muted hover:text-ink transition;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}
