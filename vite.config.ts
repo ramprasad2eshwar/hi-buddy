@@ -68,7 +68,9 @@ export default defineConfig({
     sourcemap: false,
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
-      input: path.resolve(process.cwd(), 'index.dev.html'),
+      input: {
+        index: path.resolve(process.cwd(), 'index.dev.html'),
+      },
       output: {
         manualChunks: {
           echarts: ['echarts'],
