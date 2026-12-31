@@ -76,6 +76,18 @@
       "created_at": "2026-12-30T12:22:43.702Z",
       "sender": "macOS",
       "is_cancelled": false
+    },
+    {
+      "id": "6895cd3f-93fa-4339-9027-9a9042f5c7fe",
+      "role": "user",
+      "content": "enhance this more",
+      "status": "pending",
+      "model": "gemini-helium-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-31T10:46:07.647Z",
+      "sender": "ios",
+      "is_cancelled": false
     }
   ]
 }
