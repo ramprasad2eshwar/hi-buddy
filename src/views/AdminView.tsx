@@ -1,15 +1,19 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
+  Download,
   KeyRound,
   Plus,
   RotateCcw,
   Shield,
+  Upload,
   Users,
 } from 'lucide-react';
-import type { AuditLogEntry, Project, Role, UserAccount } from '../types.ts';
+import type { AppDatabase, AuditLogEntry, Project, Role, UserAccount } from '../types.ts';
 import { ROLE_PERMISSIONS } from '../lib/store.ts';
+import { triggerTextDownload } from '../lib/parsers.ts';
 
 interface AdminViewProps {
+  db: AppDatabase;
   users: UserAccount[];
   activeUser: UserAccount;
   onSwitchUser: (userId: string) => void;
@@ -19,10 +23,13 @@ interface AdminViewProps {
   canViewAudit: boolean;
   onAddUser: (u: Omit<UserAccount, 'id'>) => void;
   onUpdateUserRole: (userId: string, role: Role) => void;
+  onImportWorkspaceJson: (snapshot: AppDatabase) => void;
+  onExportWorkspaceJson: () => void;
   onResetDemoData: () => void;
 }
 
 export function AdminView({
+  db,
   users,
   activeUser,
   onSwitchUser,
@@ -32,11 +39,15 @@ export function AdminView({
   canViewAudit,
   onAddUser,
   onUpdateUserRole,
+  onImportWorkspaceJson,
+  onExportWorkspaceJson,
   onResetDemoData,
 }: AdminViewProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('engineer');
+  const [restoreError, setRestoreError] = useState('');
+  const importRef = useRef<HTMLInputElement | null>(null);
 
   const roleBadge: Record<Role, string> = {
     admin: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
@@ -175,8 +186,61 @@ export function AdminView({
           <div className="panel p-4 space-y-2.5">
             <h3 className="text-sm font-semibold text-ink">Local Workspace Data</h3>
             <p className="text-xs text-ink-muted">
-              Reset synthetic demo projects, firmware builds, imports, and audit logs to initial defaults.
+              Back up, restore, or reset local validation projects, firmware builds, imports, and audit logs.
             </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerTextDownload(
+                    JSON.stringify(db, null, 2),
+                    `ssd_perf_workspace_${new Date().toISOString().slice(0, 10)}.json`,
+                  );
+                  onExportWorkspaceJson();
+                }}
+                className="btn-secondary text-xs py-1.5"
+              >
+                <Download className="w-3.5 h-3.5" /> Backup JSON
+              </button>
+              <button
+                type="button"
+                onClick={() => importRef.current?.click()}
+                className="btn-secondary text-xs py-1.5"
+              >
+                <Upload className="w-3.5 h-3.5" /> Restore JSON
+              </button>
+              <input
+                ref={importRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  try {
+                    const text = await file.text();
+                    const parsed = JSON.parse(text) as AppDatabase;
+                    if (
+                      !parsed ||
+                      !Array.isArray(parsed.projects) ||
+                      !Array.isArray(parsed.firmwares) ||
+                      !Array.isArray(parsed.results) ||
+                      !Array.isArray(parsed.users) ||
+                      parsed.projects.length === 0
+                    ) {
+                      setRestoreError('Invalid backup file: missing required workspace arrays.');
+                      return;
+                    }
+                    setRestoreError('');
+                    onImportWorkspaceJson(parsed);
+                  } catch {
+                    setRestoreError('Failed to parse JSON backup file.');
+                  }
+                }}
+              />
+            </div>
+            {restoreError && <p className="text-[11px] text-rose-500 font-medium">{restoreError}</p>}
             <button onClick={onResetDemoData} className="btn-secondary w-full text-xs">
               <RotateCcw className="w-3.5 h-3.5" /> Reset Demo Dataset
             </button>
