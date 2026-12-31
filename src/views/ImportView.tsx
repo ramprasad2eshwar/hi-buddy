@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -58,6 +58,19 @@ export function ImportView({
   const [firmwareId, setFirmwareId] = useState(firmwares[firmwares.length - 1]?.id ?? '');
   const [variantId, setVariantId] = useState(variants[0]?.id ?? '');
   const [hostId, setHostId] = useState(hosts[0]?.id ?? '');
+
+  // Keep target selectors synced when active project changes
+  useEffect(() => {
+    setFirmwareId((old) =>
+      firmwares.some((f) => f.id === old) ? old : firmwares[firmwares.length - 1]?.id ?? '',
+    );
+  }, [firmwares]);
+  useEffect(() => {
+    setVariantId((old) => (variants.some((v) => v.id === old) ? old : variants[0]?.id ?? ''));
+  }, [variants]);
+  useEffect(() => {
+    setHostId((old) => (hosts.some((h) => h.id === old) ? old : hosts[0]?.id ?? ''));
+  }, [hosts]);
 
   // Parsed staging state
   const [stagedFile, setStagedFile] = useState<{
@@ -350,6 +363,9 @@ export function ImportView({
                   </option>
                 ))}
               </select>
+              <button onClick={() => setStagedFile(null)} className="btn-secondary text-xs py-1.5 px-3">
+                Cancel
+              </button>
               <button onClick={commitImport} className="btn-primary text-xs py-1.5 px-4">
                 Validate & Import
               </button>
@@ -391,6 +407,37 @@ export function ImportView({
                 </select>
               </div>
             ))}
+          </div>
+
+          {/* Live Data Preview */}
+          <div className="rounded-lg border border-borderc overflow-hidden">
+            <div className="px-3 py-2 bg-surface-muted border-b border-borderc text-[11px] font-semibold text-ink-secondary">
+              Parsed Preview (first {Math.min(5, stagedFile.rows.length)} of {stagedFile.rows.length} rows)
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[11px]">
+                <thead className="bg-surface-elevated border-b border-borderc text-ink-muted">
+                  <tr>
+                    {stagedFile.headers.slice(0, 8).map((h) => (
+                      <th key={h} className="px-2.5 py-1.5 font-mono whitespace-nowrap">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-borderc">
+                  {stagedFile.rows.slice(0, 5).map((r, idx) => (
+                    <tr key={idx}>
+                      {stagedFile.headers.slice(0, 8).map((h) => (
+                        <td key={h} className="px-2.5 py-1.5 font-mono text-ink-secondary whitespace-nowrap">
+                          {String(r[h] ?? '')}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-borderc">

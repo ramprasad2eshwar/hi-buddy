@@ -1,58 +1,105 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import {
   ClipboardList,
   Download,
   FileSpreadsheet,
   FileText,
+  Plus,
   Printer,
   RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import type {
   AnalysisReport,
+  BenchmarkResult,
+  BenchmarkTool,
   ComparisonResult,
   FirmwareVersion,
   Project,
   RetestTicket,
 } from '../types.ts';
+import { BENCHMARK_TOOLS } from '../lib/parsers.ts';
 import { exportComparisonWorkbook, exportPrintablePdfReport } from '../lib/exporters.ts';
 import { EChartBox } from '../components/common/EChartBox.tsx';
 
 interface ReportsViewProps {
   project: Project;
   firmwares: FirmwareVersion[];
+  projectResults: BenchmarkResult[];
   baselineFw: string;
   previousFw: string;
   currentFw: string;
   comparison: ComparisonResult;
   analysis: AnalysisReport;
+  latestSummaryMarkdown: string;
   retests: RetestTicket[];
   isDark: boolean;
   canEditRetests: boolean;
   onUpdateRetestStatus: (id: string, status: RetestTicket['status']) => void;
+  onDeleteRetest: (id: string) => void;
+  onCreateManualRetest: (
+    tool: BenchmarkTool,
+    workload: string,
+    param: string,
+    reason: string,
+    priority: RetestTicket['priority'],
+  ) => void;
   onLogExportAudit: (format: 'excel' | 'pdf') => void;
 }
 
 export function ReportsView({
   project,
   firmwares,
+  projectResults,
   baselineFw,
   previousFw,
   currentFw,
   comparison,
   analysis,
+  latestSummaryMarkdown,
   retests,
   isDark,
   canEditRetests,
   onUpdateRetestStatus,
+  onDeleteRetest,
+  onCreateManualRetest,
   onLogExportAudit,
 }: ReportsViewProps) {
-  const projectRetests = retests.filter((t) => t.project_id === project.id);
+  const [statusFilter, setStatusFilter] = useState<'all' | RetestTicket['status']>('all');
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [rTool, setRTool] = useState<BenchmarkTool>('FIO');
+  const [rWorkload, setRWorkload] = useState('');
+  const [rParam, setRParam] = useState('');
+  const [rReason, setRReason] = useState('');
+  const [rPriority, setRPriority] = useState<RetestTicket['priority']>('high');
 
+  const projectRetests = useMemo(() => {
+    const base = retests.filter((t) => t.project_id === project.id);
+    if (statusFilter === 'all') return base;
+    return base.filter((t) => t.status === statusFilter);
+  }, [retests, project.id, statusFilter]);
+
+  const allProjectRetests = useMemo(() => retests.filter((t) => t.project_id === project.id), [retests, project.id]);
+
+  // Real measurement counts per firmware build
   const historyChart: EChartsOption = useMemo(() => {
     const ordered = [...firmwares].sort((a, b) => a.release_date.localeCompare(b.release_date));
+    const counts = ordered.map((f) => projectResults.filter((r) => r.firmware_id === f.id).length);
     return {
-      tooltip: { trigger: 'axis' },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: isDark ? '#0f172a' : '#ffffff',
+        borderColor: isDark ? '#334155' : '#cbd5e1',
+        textStyle: { color: isDark ? '#e2e8f0' : '#0f172a', fontSize: 12 },
+        formatter: (params: unknown) => {
+          const arr = params as { dataIndex: number; value: number }[];
+          const idx = arr[0]?.dataIndex ?? 0;
+          const fw = ordered[idx];
+          if (!fw) return '';
+          return `<b>${fw.version}</b> (${fw.role})<br/>Released: ${fw.release_date}<br/>Benchmark rows: <b>${arr[0].value}</b>${fw.is_approved ? '<br/>✓ Approved Baseline' : ''}`;
+        },
+      },
       grid: { left: 48, right: 20, top: 20, bottom: 32 },
       xAxis: {
         type: 'category',
@@ -61,15 +108,19 @@ export function ReportsView({
       },
       yAxis: {
         type: 'value',
-        name: 'Build Index',
+        name: 'Rows',
+        minInterval: 1,
+        nameTextStyle: { color: isDark ? '#94a3b8' : '#475569', fontSize: 10 },
         axisLabel: { color: isDark ? '#94a3b8' : '#475569', fontSize: 11 },
         splitLine: { lineStyle: { color: isDark ? 'rgba(52,68,96,0.4)' : '#e2e8f0', type: 'dashed' } },
       },
       series: [
         {
+          name: 'Captured Rows',
           type: 'bar',
+          barMaxWidth: 46,
           data: ordered.map((f, i) => ({
-            value: i + 1,
+            value: counts[i],
             itemStyle: {
               color: f.is_approved ? '#10b981' : f.role === 'current' ? '#38bdf8' : '#64748b',
               borderRadius: [4, 4, 0, 0],
@@ -78,7 +129,7 @@ export function ReportsView({
         },
       ],
     };
-  }, [firmwares, isDark]);
+  }, [firmwares, projectResults, isDark]);
 
   const handleExcel = () => {
     exportComparisonWorkbook({
@@ -88,7 +139,8 @@ export function ReportsView({
       currentFw,
       comparison,
       analysis,
-      retests: projectRetests,
+      retests: allProjectRetests,
+      summaryMarkdown: latestSummaryMarkdown,
     });
     onLogExportAudit('excel');
   };
@@ -101,7 +153,8 @@ export function ReportsView({
       currentFw,
       comparison,
       analysis,
-      retests: projectRetests,
+      retests: allProjectRetests,
+      summaryMarkdown: latestSummaryMarkdown,
     });
     onLogExportAudit('pdf');
   };
@@ -124,7 +177,7 @@ export function ReportsView({
               <h3 className="text-sm font-semibold text-ink">Multi-Sheet Excel Report (.xlsx)</h3>
             </div>
             <p className="text-xs text-ink-muted">
-              Includes Executive Summary, 3-Way Firmware Comparison matrix, Regression Evidence sheet, and Retest Tracking queue. Generated locally with SheetJS (OpenPyXL on FastAPI backend).
+              Includes Executive Summary, 3-Way Firmware Comparison matrix, Regression Evidence, Retest Queue, and Team-Lead Summary sheet. Generated locally with SheetJS.
             </p>
             <button onClick={handleExcel} className="btn-primary text-xs mt-4">
               <Download className="w-3.5 h-3.5" />
@@ -140,7 +193,7 @@ export function ReportsView({
               <h3 className="text-sm font-semibold text-ink">Executive PDF Report</h3>
             </div>
             <p className="text-xs text-ink-muted">
-              Formatted validation sign-off document with gate recommendation, KPI strip, comparison table, and regression evidence plan. Ready to print or save as PDF locally (ReportLab on FastAPI backend).
+              Formatted validation sign-off document with gate recommendation, KPI strip, comparison table, lead summary, and regression evidence plan. Ready to print or save as PDF locally.
             </p>
             <button onClick={handlePdf} className="btn-secondary text-xs mt-4">
               <Printer className="w-3.5 h-3.5" />
@@ -154,11 +207,11 @@ export function ReportsView({
       <div className="panel p-4">
         <div className="flex items-center gap-2 mb-2">
           <ClipboardList className="w-4 h-4 text-brand" />
-          <h3 className="text-sm font-semibold text-ink">Firmware Release History — {project.name}</h3>
+          <h3 className="text-sm font-semibold text-ink">Firmware Data Coverage History — {project.name}</h3>
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
           <div className="lg:col-span-2">
-            <EChartBox option={historyChart} height={190} />
+            <EChartBox option={historyChart} height={195} />
           </div>
           <div className="space-y-2 text-xs">
             <div className="p-3 rounded-lg bg-surface-muted border border-borderc">
@@ -172,7 +225,7 @@ export function ReportsView({
             <div className="p-3 rounded-lg bg-surface-muted border border-borderc">
               <span className="text-ink-muted block">Open / Active Retests</span>
               <span className="text-lg font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-                {projectRetests.filter((t) => t.status === 'open' || t.status === 'in_progress').length}
+                {allProjectRetests.filter((t) => t.status === 'open' || t.status === 'in_progress').length}
               </span>
             </div>
           </div>
@@ -181,13 +234,90 @@ export function ReportsView({
 
       {/* Retest Tracking Queue */}
       <div className="panel overflow-hidden">
-        <div className="px-4 py-3 border-b border-borderc flex items-center justify-between">
+        <div className="px-4 py-3 border-b border-borderc flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
             <RotateCcw className="w-4 h-4 text-brand" />
             <h3 className="text-sm font-semibold text-ink">Retest Tracking Queue</h3>
+            <span className="text-xs text-ink-muted">({projectRetests.length} shown)</span>
           </div>
-          <span className="text-xs text-ink-muted">{projectRetests.length} ticket(s)</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as 'all' | RetestTicket['status'])}
+              className="input-field py-1 text-xs w-auto"
+            >
+              <option value="all">All Statuses</option>
+              <option value="open">Open</option>
+              <option value="in_progress">In Progress</option>
+              <option value="completed">Completed</option>
+              <option value="waived">Waived</option>
+            </select>
+            {canEditRetests && (
+              <button
+                onClick={() => setShowAddForm((s) => !s)}
+                className="btn-primary text-xs py-1 px-2.5"
+              >
+                <Plus className="w-3.5 h-3.5" /> New Ticket
+              </button>
+            )}
+          </div>
         </div>
+
+        {showAddForm && canEditRetests && (
+          <form
+            className="p-4 bg-surface-muted/50 border-b border-borderc grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!rWorkload.trim() || !rParam.trim()) return;
+              onCreateManualRetest(
+                rTool,
+                rWorkload.trim(),
+                rParam.trim(),
+                rReason.trim() || 'Manual validation retest request.',
+                rPriority,
+              );
+              setRWorkload('');
+              setRParam('');
+              setRReason('');
+              setShowAddForm(false);
+            }}
+          >
+            <div>
+              <label className="text-[10px] text-ink-muted uppercase">Tool</label>
+              <select value={rTool} onChange={(e) => setRTool(e.target.value as BenchmarkTool)} className="input-field text-xs py-1.5">
+                {BENCHMARK_TOOLS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-[10px] text-ink-muted uppercase">Workload</label>
+              <input value={rWorkload} onChange={(e) => setRWorkload(e.target.value)} placeholder="e.g. 4K RandRead QD64" className="input-field text-xs py-1.5" required />
+            </div>
+            <div>
+              <label className="text-[10px] text-ink-muted uppercase">Parameter</label>
+              <input value={rParam} onChange={(e) => setRParam(e.target.value)} placeholder="e.g. p99 Latency" className="input-field text-xs py-1.5" required />
+            </div>
+            <div>
+              <label className="text-[10px] text-ink-muted uppercase">Priority & Reason</label>
+              <div className="flex gap-1.5">
+                <select value={rPriority} onChange={(e) => setRPriority(e.target.value as RetestTicket['priority'])} className="input-field text-xs py-1.5 w-24">
+                  <option value="critical">Critical</option>
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+                <input value={rReason} onChange={(e) => setRReason(e.target.value)} placeholder="Reason..." className="input-field text-xs py-1.5 flex-1 min-w-0" />
+              </div>
+            </div>
+            <button type="submit" className="btn-primary text-xs py-1.5">
+              Create Ticket
+            </button>
+          </form>
+        )}
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-surface-muted border-b border-borderc text-[11px] uppercase text-ink-muted">
@@ -197,13 +327,14 @@ export function ReportsView({
                 <th className="px-3 py-2.5">Reason & Evidence</th>
                 <th className="px-3 py-2.5">Assignee</th>
                 <th className="px-3 py-2.5">Status</th>
+                <th className="px-3 py-2.5"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-borderc">
               {projectRetests.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-ink-muted">
-                    No retest tickets queued for this project.
+                  <td colSpan={6} className="px-4 py-8 text-center text-ink-muted">
+                    No retest tickets match this filter.
                   </td>
                 </tr>
               ) : (
@@ -235,6 +366,17 @@ export function ReportsView({
                         <option value="completed">Completed</option>
                         <option value="waived">Waived</option>
                       </select>
+                    </td>
+                    <td className="px-3 py-3 align-top text-right">
+                      {canEditRetests && (
+                        <button
+                          onClick={() => onDeleteRetest(t.id)}
+                          className="text-ink-muted hover:text-rose-500 p-1"
+                          title="Delete retest ticket"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))

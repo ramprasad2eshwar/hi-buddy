@@ -89,6 +89,11 @@ export function exportComparisonWorkbook(params: {
   }));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(retestRows.length ? retestRows : [{ Notice: 'No retest tickets logged.' }]), 'Retest Tracking');
 
+  if (params.summaryMarkdown) {
+    const mdLines = params.summaryMarkdown.split(/\r?\n/).map((line) => [line]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Team-Lead Engineering Summary'], [], ...mdLines]), 'Lead Summary');
+  }
+
   const filename = `${params.project.code}_FW_Comparison_${new Date().toISOString().slice(0, 10)}.xlsx`;
   XLSX.writeFile(wb, filename);
 }
@@ -181,6 +186,7 @@ export function exportPrintablePdfReport(params: {
     <h2 style="font-size:14px;margin:12px 0 6px">3-Way Firmware Comparison Matrix</h2>
     <table><thead><tr><th>Tool</th><th>Workload</th><th>Parameter</th><th style="text-align:right">Baseline</th><th style="text-align:right">Previous</th><th style="text-align:right">Current</th><th style="text-align:right">Δ Base</th><th style="text-align:right">Δ Prev</th><th style="text-align:center">Status</th></tr></thead><tbody>${rowsHtml}</tbody></table>
     ${findingsHtml ? `<h2 style="font-size:14px;margin:12px 0 6px">Regression Evidence & Retest Plan</h2>${findingsHtml}` : ''}
+    ${params.summaryMarkdown ? `<h2 style="font-size:14px;margin:14px 0 6px">Team-Lead Summary Notes</h2><pre style="white-space:pre-wrap;font-family:Inter,Arial,sans-serif;font-size:10.5px;background:#f8fafc;border:1px solid #e2e8f0;padding:10px 12px;border-radius:6px;line-height:1.45">${esc(params.summaryMarkdown)}</pre>` : ''}
     <div style="margin-top:16px;font-size:10px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:8px">Private-cloud report — generated deterministically from recorded benchmark measurements with zero external AI calls.</div>
   </body></html>`;
 
